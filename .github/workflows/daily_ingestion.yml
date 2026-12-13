@@ -34,3 +34,10 @@ jobs:
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
           DAYS_BACK: ${{ inputs.days_back || '7' }}
         run: python ingestion/extract_bcb.py
+
+      - name: Disparar pipeline Medallion no Databricks
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_JOB_ID: ${{ secrets.DATABRICKS_JOB_ID }}
+        run: python ingestion/trigger_job.py
