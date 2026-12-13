@@ -2,13 +2,16 @@ import io
 import json
 import os
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import requests
 from databricks.sdk import WorkspaceClient
 
 # Caminho da pasta (Volume) que criamos dentro do Databricks
 VOLUME_BASE_PATH = "/Volumes/workspace/landing/raw_api"
+
+# Fuso horário de Brasília (UTC-3) para não pedir a data de "amanhã" à noite
+BRASILIA_TZ = timezone(timedelta(hours=-3))
 
 # Moedas e indicadores do Banco Central que vamos buscar
 CURRENCIES = ["USD", "EUR", "GBP", "JPY", "CAD", "CHF"]
@@ -18,9 +21,15 @@ SGS_SERIES = {
     433: "ipca_mensal",
 }
 
+# Cabeçalho parecido com o de um navegador comum para evitar bloqueios
 HEADERS = {
-    "Accept": "application/json",
-    "User-Agent": "bcb-lakehouse-databricks/1.0",
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8",
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/131.0.0.0 Safari/537.36"
+    ),
 }
 
 
@@ -113,13 +122,15 @@ def extract_sgs_indicadores(start_date: date, end_date: date) -> list[dict]:
                 row["series_name"] = series_name
                 all_records.append(row)
 
+        time.sleep(1)
+
     return all_records
 
 
 def main() -> None:
     # Quantos dias para trás buscar (padrão: 7 dias para cobrir finais de semana/feriados)
     days_back = int(os.getenv("DAYS_BACK", "7"))
-    today = date.today()
+    today = datetime.now(BRASILIA_TZ).date()
     start_date = today - timedelta(days=days_back)
     partition = f"ingestion_date={today.isoformat()}"
 
