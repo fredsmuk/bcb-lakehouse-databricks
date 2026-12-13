@@ -7,16 +7,17 @@ Pipeline de Engenharia de Dados ponta a ponta que coleta dados oficiais do **Ban
 ## Arquitetura da Solução
 
 ```mermaid
-flowchart LR
+flowchart TD
     subgraph Fonte["APIs Oficiais BCB (Olinda OData)"]
-        A1[PTAX Moedas]
-        A2[PTAX Cotações Diárias]
-        A3[Boletim Focus Anual]
+        A1["PTAX Moedas"]
+        A2["PTAX Cotações Diárias"]
+        A3["Boletim Focus Anual"]
     end
 
     subgraph Orquestracao["GitHub Actions (Seg-Sex 19h BRT)"]
-        B1[extract_bcb.py]
-        B2[trigger_job.py]
+        B1["1. extract_bcb.py<br/>Coleta APIs + Upload JSONL particionado"]
+        B2["2. trigger_job.py<br/>Dispara e monitora Job via SDK"]
+        B1 --> B2
     end
 
     subgraph Databricks["Databricks Lakehouse (Serverless + Unity Catalog)"]
@@ -25,13 +26,12 @@ flowchart LR
         SI["Silver (Delta)<br/>02_silver_transformations"]
         GO["Gold (Star Schema + Mart)<br/>03_gold_modeling"]
         BI["AI/BI Dashboard<br/>Panorama Macroeconômico"]
+        L --> BR --> SI --> GO --> BI
     end
 
     A1 & A2 & A3 --> B1
-    B1 -->|Upload JSONL particionado| L
-    B1 --> B2
-    B2 -->|Dispara Job via SDK| BR
-    L --> BR --> SI --> GO --> BI
+    B1 --> L
+    B2 --> BR
 ```
 
 ---
