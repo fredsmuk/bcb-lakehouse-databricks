@@ -7,7 +7,8 @@ Pipeline de Engenharia de Dados ponta a ponta que coleta dados oficiais do **Ban
 ## Arquitetura da Solução
 
 ```mermaid
-flowchart TD
+%%{init: {'flowchart': {'rankSpacing': 65}}}%%
+flowchart LR
     subgraph Fonte["APIs Oficiais BCB (Olinda OData)"]
         A1["PTAX Moedas"]
         A2["PTAX Cotações Diárias"]
@@ -15,8 +16,8 @@ flowchart TD
     end
 
     subgraph Orquestracao["GitHub Actions (Seg-Sex 19h BRT)"]
-        B1["1. extract_bcb.py<br/>Coleta APIs + Upload JSONL particionado"]
-        B2["2. trigger_job.py<br/>Dispara e monitora Job via SDK"]
+        B1["1. extract_bcb.py"]
+        B2["2. trigger_job.py"]
         B1 --> B2
     end
 
@@ -30,8 +31,7 @@ flowchart TD
     end
 
     A1 & A2 & A3 --> B1
-    B1 --> L
-    B2 --> BR
+    Orquestracao -->|"1. Upload JSONL particionado<br/>2. Dispara Job via SDK"| Databricks
 ```
 
 ---
