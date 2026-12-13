@@ -3,6 +3,7 @@ import json
 import os
 import time
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import quote
 
 import requests
 from databricks.sdk import WorkspaceClient
@@ -23,17 +24,15 @@ HEADERS = {
 }
 
 
-def fetch_json(
-    url: str,
-    params: dict | None = None,
-    max_attempts: int = 3,
-) -> list | dict:
+def fetch_json(url: str, max_attempts: int = 3) -> list | dict:
     """Acessa um link da API do Banco Central com até 3 tentativas se der falha temporária."""
     for attempt in range(1, max_attempts + 1):
         try:
-            response = requests.get(url, params=params, headers=HEADERS, timeout=30)
+            response = requests.get(url, headers=HEADERS, timeout=30)
             if response.status_code == 404:
                 return []
+            if not response.ok:
+                print(f"Resposta do servidor ({response.status_code}): {response.text[:300]}")
             response.raise_for_status()
             return response.json()
         except requests.RequestException as exc:
@@ -92,7 +91,7 @@ def extract_ptax_cotacoes(start_date: date, end_date: date) -> list[dict]:
 
 def extract_focus_expectativas(start_date: date) -> list[dict]:
     """Busca as expectativas anuais do Boletim Focus para Selic, IPCA e PIB Total."""
-    url = (
+    base_url = (
         "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/"
         "ExpectativasMercadoAnuais"
     )
@@ -100,17 +99,16 @@ def extract_focus_expectativas(start_date: date) -> list[dict]:
 
     all_records: list[dict] = []
     for indicator in FOCUS_INDICATORS:
-        params = {
-            "$filter": f"Indicador eq '{indicator}' and Data ge '{start_str}'",
-            "$top": 10000,
-            "$format": "json",
-        }
-        data = fetch_json(url, params=params)
+        # Monta o filtro usando %20 nos espaços e mantendo $ e aspas simples como o Olinda exige
+        filter_expr = (
+            f"Indicador eq '{indicator}' and Data ge '{start_str}' and baseCalculo eq 0"
+        )
+        encoded_filter = quote(filter_expr, safe="'")
+        url = f"{base_url}?$filter={encoded_filter}&$top=5000&$format=json"
+
+        data = fetch_json(url)
         rows = data.get("value", []) if isinstance(data, dict) else []
-        for row in rows:
-            # baseCalculo == 0 seleciona a base padrão de cálculo da pesquisa Focus
-            if isinstance(row, dict) and str(row.get("baseCalculo")) == "0":
-                all_records.append(row)
+        all_records.extend(rows)
 
     return all_records
 
